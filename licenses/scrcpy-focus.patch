@@ -1,0 +1,178 @@
+diff -ruN a/src/main/java/com/genymobile/scrcpy/AndroidVersions.java b/src/main/java/com/genymobile/scrcpy/AndroidVersions.java
+--- a/src/main/java/com/genymobile/scrcpy/AndroidVersions.java	2026-12-22 20:25:33.962197400 +0300
++++ b/src/main/java/com/genymobile/scrcpy/AndroidVersions.java	2026-12-22 20:25:34.109848500 +0300
+@@ -28,7 +28,7 @@
+     public static final int API_33_ANDROID_13 = Build.VERSION_CODES.TIRAMISU;
+     public static final int API_34_ANDROID_14 = Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+     public static final int API_35_ANDROID_15 = Build.VERSION_CODES.VANILLA_ICE_CREAM;
+-    public static final int API_36_ANDROID_16 = Build.VERSION_CODES.BAKLAVA;
+-    public static final int API_37_ANDROID_17 = Build.VERSION_CODES.CINNAMON_BUN;
++    public static final int API_36_ANDROID_16 = 36; // the SDK used here is 35
++    public static final int API_37_ANDROID_17 = 37;
+ 
+ }
+diff -ruN a/src/main/java/com/genymobile/scrcpy/control/ControlMessage.java b/src/main/java/com/genymobile/scrcpy/control/ControlMessage.java
+--- a/src/main/java/com/genymobile/scrcpy/control/ControlMessage.java	2026-12-22 20:25:33.971235700 +0300
++++ b/src/main/java/com/genymobile/scrcpy/control/ControlMessage.java	2026-12-22 20:25:34.135426700 +0300
+@@ -30,6 +30,7 @@
+     public static final int TYPE_CAMERA_ZOOM_OUT = 20;
+     public static final int TYPE_RESIZE_DISPLAY = 21;
+     public static final int TYPE_SCAN_FILE = 22;
++    public static final int TYPE_CAMERA_FOCUS = 100; // added by Jawwali
+ 
+     public static final long SEQUENCE_INVALID = 0;
+ 
+@@ -60,6 +61,7 @@
+     private int productId;
+     private int width;
+     private int height;
++    private float[] focus; // mode, x, y, nearness
+ 
+     private ControlMessage() {
+     }
+@@ -180,6 +182,17 @@
+         return msg;
+     }
+ 
++    public static ControlMessage createCameraFocus(int mode, float x, float y, float near) {
++        ControlMessage msg = new ControlMessage();
++        msg.type = TYPE_CAMERA_FOCUS;
++        msg.focus = new float[]{mode, x, y, near};
++        return msg;
++    }
++
++    public float[] getFocus() {
++        return focus;
++    }
++
+     public static ControlMessage createResizeDisplay(int width, int height) {
+         ControlMessage msg = new ControlMessage();
+         msg.type = TYPE_RESIZE_DISPLAY;
+diff -ruN a/src/main/java/com/genymobile/scrcpy/control/ControlMessageReader.java b/src/main/java/com/genymobile/scrcpy/control/ControlMessageReader.java
+--- a/src/main/java/com/genymobile/scrcpy/control/ControlMessageReader.java	2026-12-22 20:25:33.972746000 +0300
++++ b/src/main/java/com/genymobile/scrcpy/control/ControlMessageReader.java	2026-12-22 20:25:34.155000900 +0300
+@@ -60,6 +60,8 @@
+                 return parseStartApp();
+             case ControlMessage.TYPE_CAMERA_SET_TORCH:
+                 return parseCameraSetTorch();
++            case ControlMessage.TYPE_CAMERA_FOCUS:
++                return parseCameraFocus();
+             case ControlMessage.TYPE_RESIZE_DISPLAY:
+                 return parseResizeDisplay();
+             case ControlMessage.TYPE_SCAN_FILE:
+@@ -179,6 +181,14 @@
+         return ControlMessage.createCameraSetTorch(on);
+     }
+ 
++    private ControlMessage parseCameraFocus() throws IOException {
++        int mode = dis.readUnsignedByte();
++        float x = dis.readUnsignedShort() / 65535f;
++        float y = dis.readUnsignedShort() / 65535f;
++        float near = dis.readUnsignedShort() / 65535f;
++        return ControlMessage.createCameraFocus(mode, x, y, near);
++    }
++
+     private ControlMessage parseResizeDisplay() throws IOException {
+         int width = dis.readUnsignedShort();
+         int height = dis.readUnsignedShort();
+diff -ruN a/src/main/java/com/genymobile/scrcpy/control/Controller.java b/src/main/java/com/genymobile/scrcpy/control/Controller.java
+--- a/src/main/java/com/genymobile/scrcpy/control/Controller.java	2026-12-22 20:25:33.973746000 +0300
++++ b/src/main/java/com/genymobile/scrcpy/control/Controller.java	2026-12-22 20:25:34.129397300 +0300
+@@ -426,6 +426,10 @@
+                 case ControlMessage.TYPE_CAMERA_SET_TORCH:
+                     cameraCapture.setTorchEnabled(msg.getOn());
+                     return true;
++                case ControlMessage.TYPE_CAMERA_FOCUS:
++                    float[] f = msg.getFocus();
++                    cameraCapture.setFocus((int) f[0], f[1], f[2], f[3]);
++                    return true;
+                 case ControlMessage.TYPE_CAMERA_ZOOM_IN:
+                     cameraCapture.zoomIn();
+                     return true;
+diff -ruN a/src/main/java/com/genymobile/scrcpy/video/CameraCapture.java b/src/main/java/com/genymobile/scrcpy/video/CameraCapture.java
+--- a/src/main/java/com/genymobile/scrcpy/video/CameraCapture.java	2026-12-22 20:25:34.008498500 +0300
++++ b/src/main/java/com/genymobile/scrcpy/video/CameraCapture.java	2026-12-22 20:25:34.290914000 +0300
+@@ -25,6 +25,7 @@
+ import android.hardware.camera2.CameraManager;
+ import android.hardware.camera2.CaptureFailure;
+ import android.hardware.camera2.CaptureRequest;
++import android.hardware.camera2.params.MeteringRectangle;
+ import android.hardware.camera2.params.OutputConfiguration;
+ import android.hardware.camera2.params.SessionConfiguration;
+ import android.hardware.camera2.params.StreamConfigurationMap;
+@@ -526,6 +527,75 @@
+         });
+     }
+ 
++    /**
++     * Added by Jawwali. mode 0: the phone keeps focusing by itself; 1: focus once on (x, y) and stay there; 2: fixed distance, near = 0..1.
++     * x and y are parts of the picture (0..1).
++     */
++    @TargetApi(AndroidVersions.API_31_ANDROID_12)
++    public void setFocus(int mode, float x, float y, float near) {
++        Handler handler = getCameraHandler(); // synchronized
++        if (handler == null) {
++            Ln.w("Camera focus request before initialization ignored");
++            return;
++        }
++        handler.post(() -> {
++            assertCameraThread();
++            if (currentSession == null || requestBuilder == null) {
++                return;
++            }
++            try {
++                CameraCharacteristics c = ServiceManager.getCameraManager().getCameraCharacteristics(cameraId);
++                Float closest = c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
++                if (closest == null || closest <= 0) {
++                    Ln.w("This lens has a fixed focus");
++                    return;
++                }
++                Ln.i("Set camera focus: " + (mode == 0 ? "auto" : mode == 1 ? "point " + x + ", " + y : "distance " + near * closest));
++                requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
++                if (mode == 2) {
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
++                    requestBuilder.set(CaptureRequest.LENS_FOCUS_DISTANCE, near * closest);
++                } else if (mode == 1) {
++                    MeteringRectangle[] area = {focusArea(c.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE), x, y)};
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
++                    Integer af = c.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
++                    if (af != null && af > 0) {
++                        requestBuilder.set(CaptureRequest.CONTROL_AF_REGIONS, area);
++                    }
++                    Integer ae = c.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE);
++                    if (ae != null && ae > 0) {
++                        requestBuilder.set(CaptureRequest.CONTROL_AE_REGIONS, area);
++                    }
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
++                    currentSession.capture(requestBuilder.build(), null, cameraHandler);
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START);
++                    currentSession.capture(requestBuilder.build(), null, cameraHandler);
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
++                } else {
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
++                    requestBuilder.set(CaptureRequest.CONTROL_AF_REGIONS, null);
++                    requestBuilder.set(CaptureRequest.CONTROL_AE_REGIONS, null);
++                }
++                setRepeatingRequest(currentSession, requestBuilder.build());
++            } catch (CameraAccessException | IllegalArgumentException | IllegalStateException e) {
++                Ln.e("Camera focus error", e);
++            }
++        });
++    }
++
++    /** The picture is the middle of the sensor, cut to the picture's shape. With CONTROL_ZOOM_RATIO the sensor's coordinates follow the zoom. */
++    private MeteringRectangle focusArea(Rect sensor, float x, float y) {
++        float shape = (float) captureSize.getWidth() / captureSize.getHeight();
++        float w = Math.min(sensor.width(), sensor.height() * shape);
++        float h = w / shape;
++        int side = Math.round(w / 8);
++        int left = Math.round((sensor.width() - w) / 2 + x * w - side / 2f);
++        int top = Math.round((sensor.height() - h) / 2 + y * h - side / 2f);
++        left = Math.max(0, Math.min(sensor.width() - side - 1, left));
++        top = Math.max(0, Math.min(sensor.height() - side - 1, top));
++        return new MeteringRectangle(left, top, side, side, MeteringRectangle.METERING_WEIGHT_MAX - 1);
++    }
++
+     @TargetApi(AndroidVersions.API_30_ANDROID_11)
+     private void zoom(boolean in) {
+         Handler handler = getCameraHandler(); // synchronized

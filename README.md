@@ -2,7 +2,7 @@
 <h1 align="center">جوالي | Jawwali</h1>
 <p align="center" dir="rtl">شاشة جوالك على الكمبيوتر، وكاميرته كاميرا للكمبيوتر. آيفون وجالكسي وأي أندرويد.</p>
 <p align="center">
-  <a href="https://github.com/kloody60/Jawwali/releases/download/v1.2.0/Jawwali-Setup-1.2.0.exe"><b>برنامج الكمبيوتر (ويندوز)</b></a>
+  <a href="https://github.com/kloody60/Jawwali/releases/download/v1.2.1/Jawwali-Setup-1.2.1.exe"><b>برنامج الكمبيوتر (ويندوز)</b></a>
   &nbsp;|&nbsp;
   <a href="https://github.com/kloody60/Jawwali/releases/latest/download/Jawwali.apk"><b>تطبيق الأندرويد</b></a>
   &nbsp;|&nbsp;
@@ -28,7 +28,7 @@
 
 يحتاج ويندوز 10 أو 11 (‎64 بت).
 
-1. نزّل [Jawwali-Setup-1.2.0.exe](https://github.com/kloody60/Jawwali/releases/download/v1.2.0/Jawwali-Setup-1.2.0.exe) وافتحه.
+1. نزّل [Jawwali-Setup-1.2.1.exe](https://github.com/kloody60/Jawwali/releases/download/v1.2.1/Jawwali-Setup-1.2.1.exe) وافتحه.
 2. لو طلعت لك شاشة زرقاء من ويندوز، اضغط «مزيد من المعلومات» وبعدها «التشغيل على أي حال». تطلع لأن البرنامج جديد وما عليه توقيع مدفوع.
 3. وافق على رسالة ويندوز، ويثبّت ويفتح لحاله.
 
@@ -129,7 +129,7 @@
 
 Jawwali shows your phone on a Windows 10 or 11 PC and turns its camera into a webcam called **Jawwali** that Discord, OBS and Zoom can pick. The program has an English mode: Settings, اللغة, English.
 
-- **Install:** download [Jawwali-Setup-1.2.0.exe](https://github.com/kloody60/Jawwali/releases/download/v1.2.0/Jawwali-Setup-1.2.0.exe). If SmartScreen appears, choose *More info*, then *Run anyway*: the installer has no paid signature. The program updates itself when it starts.
+- **Install:** download [Jawwali-Setup-1.2.1.exe](https://github.com/kloody60/Jawwali/releases/download/v1.2.1/Jawwali-Setup-1.2.1.exe). If SmartScreen appears, choose *More info*, then *Run anyway*: the installer has no paid signature. The program updates itself when it starts.
 - **iPhone (no app):** same Wi-Fi as the PC, open Control Center, tap *Screen Mirroring*, choose your PC. To use it as a webcam, click *Use as camera* on the PC and open the iPhone's Camera app on Video. Apple does not allow controlling the iPhone from the PC.
 - **Android 8 or newer:** scan the code in the program, install [Jawwali.apk](https://github.com/kloody60/Jawwali/releases/latest/download/Jawwali.apk), then tap the connect button on the page. Mouse and keyboard control needs a one-time setup that the program walks you through.
 - **Privacy:** picture and sound go straight from the phone to the PC on your own network. The only internet request is the update check on this page.
